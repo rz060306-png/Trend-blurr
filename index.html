@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Soft Blue Aesthetic Filter</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <style>
+        :root {
+            /* Palette Biru Soft Elegant & Dingin */
+            --bg-gradient: linear-gradient(135deg, #eef5f9 0%, #dbe7f2 100%); /* Powder Blue Soft */
+            --text-dark: #3a4750; /* Deep Slate Blue (Lembut, bukan hitam pekat) */
+            --glass-bg: rgba(255, 255, 255, 0.55);
+            --glass-border: rgba(255, 255, 255, 0.75);
+            --frame-border: #ffffff;
+            --accent-blue: #b9cedf;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: var(--bg-gradient);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            overflow: hidden;
+        }
+
+        /* Ornamen Lingkaran Biru Estetik di Sekeliling Kamera */
+        .decor-blob {
+            position: absolute;
+            background: linear-gradient(135deg, #cfe1f0 0%, #b4cde3 100%);
+            border-radius: 50%;
+            filter: blur(60px);
+            z-index: 1;
+            opacity: 0.6;
+        }
+        .blob-top { width: 300px; height: 300px; top: 8%; left: 12%; }
+        .blob-bottom { width: 340px; height: 340px; bottom: 8%; right: 12%; }
+
+        .wrapper-frame {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 22px;
+            z-index: 5;
+            width: 100%;
+            max-width: 360px;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* Ukuran Kamera Kompak & Rapi */
+        .camera-box {
+            position: relative;
+            width: 270px;      
+            height: 405px;     
+            background: #111;
+            border-radius: 32px; /* Sudut membulat modern */
+            overflow: hidden;
+            border: 6px solid var(--frame-border);
+            box-shadow: 0 25px 55px rgba(164, 183, 201, 0.4);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        #webcam {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+            transition: filter 0.25s cubic-bezier(0.1, 0.8, 0.2, 1);
+            will-change: filter;
+        }
+
+        /* Efek Blur Dingin Mewah */
+        .blur-active {
+            filter: blur(32px) brightness(0.97) saturate(1.02);
+        }
+
+        /* Reaksi Animasi Box saat Blur Aktif */
+        .box-active {
+            transform: scale(1.03);
+            box-shadow: 0 30px 65px rgba(140, 166, 191, 0.5);
+        }
+
+        /* Panel Informasi Atas */
+        .info-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid var(--glass-border);
+            padding: 14px 24px;
+            border-radius: 20px;
+            text-align: center;
+            width: 85%;
+            box-sizing: border-box;
+            box-shadow: 0 10px 30px rgba(164, 183, 201, 0.1);
+        }
+
+        .info-panel h1 {
+            margin: 0;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-dark);
+            letter-spacing: 1.8px;
+            text-transform: uppercase;
+        }
+
+        .info-panel p {
+            margin: 5px 0 0 0;
+            font-size: 11px;
+            color: #5c6b73;
+            letter-spacing: 0.3px;
+        }
+
+        /* Tombol Kontrol Musik Premium */
+        .btn-music {
+            background: rgba(255, 255, 255, 0.85);
+            color: var(--text-dark);
+            border: 1px solid var(--glass-border);
+            padding: 14px 44px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 8px 25px rgba(164, 183, 201, 0.2);
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+
+        .btn-music:hover {
+            background: #ffffff;
+            transform: translateY(-2px);
+            box-shadow: 0 12px 30px rgba(140, 166, 191, 0.3);
+        }
+
+        .btn-music:active {
+            transform: translateY(1px) scale(0.97);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="decor-blob blob-top"></div>
+    <div class="decor-blob blob-bottom"></div>
+
+    <div class="wrapper-frame">
+        
+        <div class="info-panel">
+            <h1>It's time to start a trend</h1>
+            <p id="statusText">Mengaktifkan kamera...</p>
+        </div>
+
+        <div id="cameraBox" class="camera-box">
+            <video id="webcam" autoplay playsinline muted></video>
+        </div>
+
+        <div class="action-zone">
+            <button id="musicBtn" class="btn-music">Putar Musik</button>
+        </div>
+
+    </div>
+
+    <audio id="tiktokSound" src="sound_tiktok.mp4" loop></audio>
+
+    <script>
+        const videoElement = document.getElementById('webcam');
+        const cameraBox = document.getElementById('cameraBox');
+        const musicBtn = document.getElementById('musicBtn');
+        const statusText = document.getElementById('statusText');
+        const audio = document.getElementById('tiktokSound');
+
+        let isPlaying = false;
+
+        function onResults(results) {
+            let isV = false;
+
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                const landmarks = results.multiHandLandmarks[0];
+                
+                const telunjukAtas = landmarks[8].y < landmarks[6].y;
+                const tengahAtas = landmarks[12].y < landmarks[10].y;
+                const manisBawah = landmarks[16].y > landmarks[14].y;
+                const kelingkingBawah = landmarks[20].y > landmarks[18].y;
+
+                if (telunjukAtas && tengahAtas && manisBawah && kelingkingBawah) {
+                    isV = true;
+                }
+            }
+
+            if (isV) {
+                videoElement.classList.add('blur-active');
+                cameraBox.classList.add('box-active');
+                statusText.innerText = "Blurrr";
+                statusText.style.color = "#467ca7";
+            } else {
+                videoElement.classList.remove('blur-active');
+                cameraBox.classList.remove('box-active');
+                statusText.innerText = "";
+                statusText.style.color = "#5c6b73";
+            }
+        }
+
+        const hands = new Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+        });
+        hands.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5
+        });
+        hands.onResults(onResults);
+
+        async function initCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: "user",
+                        width: { ideal: 640 },
+                        height: { ideal: 480 }
+                    },
+                    audio: false
+                });
+                videoElement.srcObject = stream;
+
+                const camera = new Camera(videoElement, {
+                    onFrame: async () => {
+                        await hands.send({ image: videoElement });
+                    }
+                });
+                camera.start();
+                statusText.innerText = "Pose ✌️ untuk efek blur";
+            } catch (err) {
+                statusText.innerText = "Gagal memuat kamera.";
+                console.error(err);
+            }
+        }
+
+        musicBtn.addEventListener('click', () => {
+            if (!isPlaying) {
+                audio.play()
+                    .then(() => {
+                        isPlaying = true;
+                        musicBtn.innerText = "Jeda Musik";
+                    })
+                    .catch(err => {
+                        alert("File musik.mp3 belum dimasukkan ke folder.");
+                        console.error(err);
+                    });
+            } else {
+                audio.pause();
+                isPlaying = false;
+                musicBtn.innerText = "Putar Musik";
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', initCamera);
+    </script>
+</body>
+</html>
